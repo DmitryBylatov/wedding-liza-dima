@@ -342,8 +342,8 @@ a:focus-visible {
 /* ========== Поле ========== */
 .board-frame {
   position: relative;
-  display: flex;
-  justify-content: center;
+  width: min(100%, 480px);
+  margin: 0 auto;
 }
 
 .board {
@@ -355,7 +355,7 @@ a:focus-visible {
   grid-template-columns: repeat(8, 1fr);
   grid-template-rows: repeat(8, 1fr);
   gap: var(--gap);
-  width: min(100%, 480px);
+  width: 100%;
   padding: var(--pad);
   aspect-ratio: 1;
   overflow: hidden;
@@ -1100,12 +1100,14 @@ a:focus-visible {
 }
 
 .modal {
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 20;
   display: grid;
   place-items: center;
-  padding: 18px;
+  padding: 12px;
+  border-radius: 24px;
+  overflow-y: auto;
 }
 
 .modal__backdrop {
@@ -1113,13 +1115,14 @@ a:focus-visible {
   inset: 0;
   background: rgba(20, 12, 15, 0.72);
   backdrop-filter: blur(6px);
+  border-radius: 24px;
 }
 
 .modal__card {
   position: relative;
   z-index: 1;
   width: min(440px, 100%);
-  max-height: calc(100vh - 36px);
+  max-height: calc(100% - 24px);
   overflow-y: auto;
   padding: 28px 26px 24px;
   border: 1px solid rgba(200, 164, 106, 0.35);

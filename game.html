@@ -114,6 +114,37 @@
               <p class="level-intro__sub" id="levelIntroSub">Начнём с тёплого приветствия</p>
             </div>
           </div>
+          <div class="modal" id="resultModal" hidden>
+            <div class="modal__backdrop" data-close-modal></div>
+            <div class="confetti" id="confetti" aria-hidden="true"></div>
+            <div class="modal__card" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+              <p class="modal__eyebrow" id="resultEyebrow">Уровень пройден</p>
+              <h2 class="modal__title" id="resultTitle">Первый тост</h2>
+              <div class="modal__stars" id="resultStars" aria-label="Звёзды уровня"></div>
+              <p class="modal__score" id="resultScore"></p>
+              <div class="reward" id="resultReward">
+                <span class="reward__icon" id="rewardIcon" aria-hidden="true"></span>
+                <span class="reward__text">
+                  <strong id="rewardTitle">Награда получена</strong>
+                  <small id="rewardText">Настроение праздника создано.</small>
+                </span>
+              </div>
+              <p class="modal__hint" id="resultHint"></p>
+              <div class="leader-save" id="leaderSave" hidden>
+                <label class="leader-save__label" for="leaderName">Ваше имя для таблицы лидеров</label>
+                <div class="leader-save__row">
+                  <input class="leader-save__input" id="leaderName" type="text" maxlength="24" placeholder="Например: Анна" autocomplete="name">
+                  <button class="modal__button modal__button--primary leader-save__btn" type="button" id="leaderSaveBtn">Сохранить</button>
+                </div>
+                <p class="leader-save__status" id="leaderSaveStatus" aria-live="polite"></p>
+              </div>
+              <div class="modal__actions">
+                <button class="modal__button modal__button--primary" type="button" id="primaryAction">Следующий уровень</button>
+                <button class="modal__button" type="button" id="retryAction">Сыграть ещё раз</button>
+                <button class="modal__button" type="button" id="levelsAction">К списку уровней</button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="controls">
@@ -162,38 +193,6 @@
         </section>
       </aside>
     </main>
-  </div>
-
-  <div class="modal" id="resultModal" hidden>
-    <div class="modal__backdrop" data-close-modal></div>
-    <div class="confetti" id="confetti" aria-hidden="true"></div>
-    <div class="modal__card" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
-      <p class="modal__eyebrow" id="resultEyebrow">Уровень пройден</p>
-      <h2 class="modal__title" id="resultTitle">Первый тост</h2>
-      <div class="modal__stars" id="resultStars" aria-label="Звёзды уровня"></div>
-      <p class="modal__score" id="resultScore"></p>
-      <div class="reward" id="resultReward">
-        <span class="reward__icon" id="rewardIcon" aria-hidden="true"></span>
-        <span class="reward__text">
-          <strong id="rewardTitle">Награда получена</strong>
-          <small id="rewardText">Настроение праздника создано.</small>
-        </span>
-      </div>
-      <p class="modal__hint" id="resultHint"></p>
-      <div class="leader-save" id="leaderSave" hidden>
-        <label class="leader-save__label" for="leaderName">Ваше имя для таблицы лидеров</label>
-        <div class="leader-save__row">
-          <input class="leader-save__input" id="leaderName" type="text" maxlength="24" placeholder="Например: Анна" autocomplete="name">
-          <button class="modal__button modal__button--primary leader-save__btn" type="button" id="leaderSaveBtn">Сохранить</button>
-        </div>
-        <p class="leader-save__status" id="leaderSaveStatus" aria-live="polite"></p>
-      </div>
-      <div class="modal__actions">
-        <button class="modal__button modal__button--primary" type="button" id="primaryAction">Следующий уровень</button>
-        <button class="modal__button" type="button" id="retryAction">Сыграть ещё раз</button>
-        <button class="modal__button" type="button" id="levelsAction">К списку уровней</button>
-      </div>
-    </div>
   </div>
 
   <script src="game-core.js"></script>
