@@ -42,7 +42,7 @@ rsvpButton.addEventListener('click', () => {
 
 /* Liquid Glass: единый эффект для всех «окон» сайта */
 document.querySelectorAll(
-  '.countdown, .nav-card, .timeline__card, .venue__card, .rsvp-form, .gallery-card, .calendar-button, .faq-item'
+  '.countdown, .nav-card, .timeline__card, .venue__card, .rsvp-form, .gallery-card, .calendar-button, .faq-item, .game-contest'
 ).forEach((element) => element.classList.add('liquid-glass'));
 
 /* Подсказка «листайте вниз» есть только на первом экране —
@@ -351,3 +351,17 @@ rsvpForm.addEventListener('submit', async (event) => {
     'success'
   );
 });
+
+/* ========== ����-�������: ����-������ iframe ========== */
+(() => {
+  const gameFrame = document.getElementById('gameFrame');
+  if (!gameFrame) return;
+  window.addEventListener('message', (event) => {
+    if (!event.data || typeof event.data !== 'object') return;
+    if (event.source !== gameFrame.contentWindow) return;
+    if (event.data.type === 'wedding-game-height') {
+      const h = Number(event.data.height);
+      if (h > 0) gameFrame.style.height = Math.max(720, Math.min(2200, Math.ceil(h))) + 'px';
+    }
+  });
+})();

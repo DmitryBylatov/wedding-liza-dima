@@ -115,6 +115,9 @@
         <a class="nav-card fizzy" href="#faq" data-theme="faq">
           <span class="nav-card__title">Вопросы и ответы</span>
         </a>
+        <a class="nav-card fizzy" href="#game" data-theme="game">
+          <span class="nav-card__title">Игра-конкурс</span>
+        </a>
       </nav>
     </div>
   </section>
@@ -428,6 +431,32 @@
           <summary>Где потом посмотреть фотографии?<span aria-hidden="true"></span></summary>
           <p>В блоке «Фотографии» собраны три раздела на Яндекс Диске: свадебная фотосессия, детство и папка, куда можно загрузить свои снимки.</p>
         </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- Мягкий переход между фотографиями соседних блоков -->
+  <div class="photo-seam" aria-hidden="true"></div>
+
+  <!-- БЛОК 9: Игра-конкурс -->
+  <section class="game" id="game">
+    <img class="game__photo" draggable="false" src="images/block_10.jpg" alt="">
+    <div class="game__overlay" aria-hidden="true"></div>
+
+    <div class="game__inner">
+      <header class="section-heading">
+        <p class="section-heading__eyebrow">Развлечение для гостей</p>
+        <h2 class="section-heading__title">Игра-конкурс</h2>
+        <p class="section-heading__subtitle">Собирайте три в ряд, набирайте очки и поднимайтесь в лидерах</p>
+      </header>
+
+      <div class="game-contest">
+        <p class="game-contest__badge">Конкурс</p>
+        <p class="game-contest__text">Играйте в бесконечном режиме и сохраняйте результат в таблице лидеров. <strong>Гость, который займет 1 место в лидерах, получит приз!</strong></p>
+      </div>
+
+      <div class="game-frame-wrap">
+        <iframe class="game-frame" id="gameFrame" src="game.html?embed=1" title="Свадебная игра «Три в ряд»"></iframe>
       </div>
     </div>
   </section>

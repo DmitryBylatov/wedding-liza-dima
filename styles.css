@@ -41,7 +41,8 @@ img {
 .rsvp__photo,
 .gallery__photo,
 .gallery-card__photo,
-.faq__photo {
+.faq__photo,
+.game__photo {
   pointer-events: none;
   -webkit-user-select: none;
   user-select: none;
@@ -619,6 +620,7 @@ section > .scroll-hint {
 .nav-card[data-theme="rsvp"]       { --nav-accent: #b9a8dd; --nav-tint: rgba(185, 168, 221, 0.24); --nav-glow: rgba(185, 168, 221, 0.7); }
 .nav-card[data-theme="gallery"]    { --nav-accent: #e0b58b; --nav-tint: rgba(224, 181, 139, 0.24); --nav-glow: rgba(224, 181, 139, 0.7); }
 .nav-card[data-theme="faq"]        { --nav-accent: #c2c9a8; --nav-tint: rgba(194, 201, 168, 0.24); --nav-glow: rgba(194, 201, 168, 0.7); }
+.nav-card[data-theme="game"]       { --nav-accent: #f0c36a; --nav-tint: rgba(240, 195, 106, 0.24); --nav-glow: rgba(240, 195, 106, 0.7); }
 
 .nav-card {
   overflow: hidden;
@@ -1788,6 +1790,110 @@ section > .scroll-hint {
   .faq-item p {
     padding: 0 22px 20px;
     font-size: 14px;
+  }
+}
+
+/* ========== Блок 9 — Игра-конкурс ========== */
+.game {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.game__photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center center;
+  z-index: -2;
+}
+
+.game__overlay {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, rgba(24, 16, 14, 0.76) 0%, rgba(24, 16, 14, 0.68) 45%, rgba(24, 16, 14, 0.86) 100%);
+}
+
+.game__inner {
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 48px 16px max(64px, env(safe-area-inset-bottom));
+}
+
+.game .section-heading {
+  margin-bottom: 20px;
+}
+
+.game-contest {
+  max-width: 760px;
+  margin: 0 auto 18px;
+  padding: 16px 18px;
+  border: 1px solid rgba(240, 195, 106, 0.45);
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(240, 195, 106, 0.2), rgba(255,255,255,0.06));
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: 0 14px 34px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.18);
+  text-align: center;
+}
+
+.game-contest__badge {
+  display: inline-block;
+  margin: 0 0 8px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(240, 195, 106, 0.22);
+  color: #f0c36a;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.game-contest__text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: rgba(255, 249, 244, 0.95);
+}
+
+.game-contest__text strong {
+  color: #ffe39f;
+}
+
+.game-frame-wrap {
+  width: 100%;
+  border: 1px solid rgba(255,255,255,0.18);
+  border-radius: 24px;
+  overflow: hidden;
+  background: rgba(24, 16, 14, 0.28);
+  box-shadow: 0 22px 60px rgba(0,0,0,0.28);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.game-frame {
+  display: block;
+  width: 100%;
+  min-height: 780px;
+  border: 0;
+  background: transparent;
+}
+
+@media (min-width: 768px) {
+  .game__inner {
+    padding: 100px 40px 110px;
+  }
+  .game-frame {
+    min-height: 860px;
   }
 }
 
