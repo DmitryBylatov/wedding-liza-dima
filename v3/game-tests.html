@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Тесты логики свадебной игры</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 32px;
+      background: #241a1b;
+      color: #f8eee6;
+      font: 14px/1.6 Consolas, "Courier New", monospace;
+    }
+    h1 { font: 600 28px Georgia, serif; margin: 0 0 16px; }
+    pre { white-space: pre-wrap; margin: 0; }
+    .pass { color: #b7e4bd; }
+    .fail { color: #ffb3a7; }
+  </style>
+</head>
+<body>
+  <h1>Тесты логики «три в ряд»</h1>
+  <pre id="output">Выполнение…</pre>
+
+  <script src="game-core.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      var Core = window.Match3Core;
+      var results = [];
+
+      function assert(condition, message) {
+        if (!condition) throw new Error(message);
+      }
+
+      function test(name, fn) {
+        try {
+          fn();
+          results.push({ name: name, ok: true });
+        } catch (error) {
+          results.push({ name: name, ok: false, error: error.message });
+        }
+      }
+
+      function boardFromRows(rows) {
+        var id = 0;
+        return rows.map(function (row) {
+          return row.split('').map(function (type) {
+            id += 1;
+            return { id: id, type: type };
+          });
+        });
+      }
+
+      function signature(board) {
+        return board.map(function (row) {
+          return row.map(function (tile) { return tile ? tile.type : '-'; }).join('');
+        }).join('|');
+      }
+
+      test('уровни настроены и их ровно шесть', function () {
+        assert(Core.LEVELS.length === 6, 'ожидалось 6 уровней');
+        Core.LEVELS.forEach(function (level, index) {
+          assert(level.id === index + 1, 'неверный номер уровня ' + level.id);
+          assert(level.moves > 0, 'нет ходов у уровня ' + level.id);
+          assert(level.starScores.length === 3, 'неверные пороги звёзд');
+          assert(
+            level.starScores[0] < level.starScores[1] && level.starScores[1] < level.starScores[2],
+            'пороги звёзд не возрастают'
+          );
+          var scoreGoal = level.goals.find(function (goal) { return goal.kind === 'score'; });
+          assert(scoreGoal, 'нет цели по очкам');
+          assert(scoreGoal.target <= level.starScores[0], 'первая звезда недостижима');
+          level.goals.forEach(function (goal) {
+            if (goal.kind === 'collect') {
+              assert(level.types.indexOf(goal.type) !== -1, 'тип ' + goal.type + ' отсутствует на поле');
+            }
+          });
+          assert(level.badge && level.badge.title, 'нет награды');
+        });
+      });
+
+      test('стартовое поле без готовых линий и с возможным ходом', function () {
+        Core.LEVELS.forEach(function (level, levelIndex) {
+          for (var seed = 1; seed <= 12; seed += 1) {
+            var board = Core.createBoard(8, level.types, Core.createRng(seed * 977 + levelIndex), Core.makeIdGenerator());
+            assert(board.length === 8 && board[0].length === 8, 'неверный размер поля');
+            assert(Core.findMatches(board).runs.length === 0, 'есть линия на старте');
+            assert(Core.findPossibleMove(board) !== null, 'нет возможного хода');
+          }
+        });
+      });
+
+      test('поиск горизонтальных и вертикальных линий, включая пересечение', function () {
+        var board = boardFromRows([
+          'BCADC',
+          'FGABI',
+          'AAAJK',
+          'LMNOP',
+          'QRSTU'
+        ]);
+        var matches = Core.findMatches(board);
+        assert(matches.runs.length === 2, 'ожидались две линии');
+        assert(matches.cells.length === 5, 'пересечение должно считаться один раз');
+      });
+
+      test('обмен проверяет линию и не меняет поле при возврате', function () {
+        var board = boardFromRows([
+          'ABAD',
+          'EAFG',
+          'HIJK',
+          'LMNO'
+        ]);
+        var before = signature(board);
+        var move = { a: { r: 0, c: 1 }, b: { r: 1, c: 1 } };
+        assert(Core.wouldCreateMatch(board, move.a, move.b), 'обмен должен создавать линию');
+        assert(signature(board) === before, 'проверка не должна мутировать поле');
+        assert(!Core.wouldCreateMatch(board, { r: 0, c: 0 }, { r: 3, c: 3 }), 'дальний обмен запрещён');
+      });
+
+      test('поле без ходов определяется корректно', function () {
+        var board = boardFromRows([
+          'BCBC',
+          'CCAA',
+          'ABBC',
+          'ABCA'
+        ]);
+        assert(Core.findMatches(board).runs.length === 0, 'не должно быть линий');
+        assert(Core.findPossibleMove(board) === null, 'не должно быть ходов');
+      });
+
+      test('гравитация сохраняет уцелевшие фишки и досылает новые', function () {
+        var board = boardFromRows([
+          'ABCD',
+          'BCDA',
+          'CDAB',
+          'DABC'
+        ]);
+        var survivorId = board[2][0].id;
+        Core.clearCells(board, [{ r: 3, c: 0 }]);
+        var result = Core.collapseAndRefill(board, ['A', 'B', 'C', 'D'], Core.createRng(42), Core.makeIdGenerator(100));
+
+        assert(board[3][0].id === survivorId, 'фишка должна упасть вниз');
+        assert(result.moves.length === 3, 'должны упасть все фишки выше пустой клетки');
+        assert(result.spawns.length === 1, 'ожидалась одна новая фишка');
+        assert(result.spawns[0].r === 0 && result.spawns[0].c === 0, 'новая фишка сверху');
+        board.forEach(function (row) {
+          row.forEach(function (tile) { assert(tile, 'в поле осталась пустая клетка'); });
+        });
+      });
+
+      test('перемешивание сохраняет фишки и даёт играбельное поле', function () {
+        var board = Core.createBoard(8, Core.TILE_TYPES, Core.createRng(777), Core.makeIdGenerator());
+        var idsBefore = Core.placementsOf(board).map(function (p) { return p.tile.id; }).sort(function (a, b) { return a - b; });
+        var result = Core.reshuffle(board, Core.TILE_TYPES, Core.createRng(31));
+        var idsAfter = result.placements.map(function (p) { return p.tile.id; }).sort(function (a, b) { return a - b; });
+
+        assert(idsBefore.length === idsAfter.length, 'количество фишек изменилось');
+        assert(idsBefore.every(function (id, i) { return id === idsAfter[i]; }), 'набор фишек изменился');
+        assert(Core.findMatches(board).runs.length === 0, 'после перемешивания есть линия');
+        assert(Core.findPossibleMove(board) !== null, 'после перемешивания нет хода');
+      });
+
+      test('очки растут за длинные линии и цепочки', function () {
+        var simple = { cells: [{ r: 0, c: 0 }, { r: 0, c: 1 }, { r: 0, c: 2 }], runs: [{ length: 3, cells: [] }] };
+        var long = {
+          cells: [{ r: 0, c: 0 }, { r: 0, c: 1 }, { r: 0, c: 2 }, { r: 0, c: 3 }],
+          runs: [{ length: 4, cells: [] }]
+        };
+        assert(Core.scoreForMatches(simple, 1) === 180, 'тройка должна давать 180');
+        assert(Core.scoreForMatches(long, 1) > Core.scoreForMatches(simple, 1), 'четвёрка должна давать больше');
+        assert(Core.scoreForMatches(simple, 2) > Core.scoreForMatches(simple, 1), 'цепочка должна давать больше');
+      });
+
+      test('цели, звёзды и сбор символов считаются верно', function () {
+        var goals = [
+          { kind: 'score', target: 1000 },
+          { kind: 'collect', type: 'heart', count: 5 }
+        ];
+        var progress = Core.goalProgress(goals, 1200, { heart: 3 });
+        assert(progress[0].done, 'очки должны быть выполнены');
+        assert(!progress[1].done && progress[1].current === 3, 'сердца считаются неверно');
+        assert(!Core.allGoalsDone(progress), 'уровень не должен быть пройден');
+        assert(Core.allGoalsDone(Core.goalProgress(goals, 1200, { heart: 7 })), 'все цели выполнены');
+        assert(Core.starsForScore(1600, [1000, 1500, 2000]) === 2, 'неверное число звёзд');
+      });
+
+      var passed = results.filter(function (r) { return r.ok; }).length;
+      var lines = results.map(function (r) {
+        return (r.ok ? '[PASS] ' : '[FAIL] ') + r.name + (r.ok ? '' : ' — ' + r.error);
+      });
+      lines.push('');
+      lines.push('Итого: ' + passed + ' / ' + results.length);
+
+      var output = document.getElementById('output');
+      output.textContent = lines.join('\n');
+      window.__gameTestResults = { passed: passed, total: results.length, results: results };
+    })();
+  </script>
+</body>
+</html>
