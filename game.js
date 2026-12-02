@@ -9,6 +9,21 @@
   var HINTS_PER_LEVEL = 3;
   var SAVE_KEY = 'wedding-match3-v1';
   var LEADERBOARD_KEY = 'wedding-match3-leaderboard-v1';
+  var GUEST_STORAGE_KEY = 'wedding-v3-guest';
+  var ALL_GUESTS = [
+    'Дмитрий',
+    'Алексей Смирнов',
+    'Михаил Петров',
+    'Сергей Волков',
+    'Андрей Кузнецов',
+    'Дмитрий Соколов',
+    'Елизавета',
+    'Анна Иванова',
+    'Екатерина Морозова',
+    'Ольга Новикова',
+    'Татьяна Лебедева',
+    'Мария Павлова'
+  ];
   var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var embedded = new URLSearchParams(window.location.search).has('embed');
 
@@ -57,7 +72,7 @@
     leadersList: document.getElementById('leadersList'),
     leadersEmpty: document.getElementById('leadersEmpty'),
     leaderSave: document.getElementById('leaderSave'),
-    leaderName: document.getElementById('leaderName'),
+    leaderSaveName: document.getElementById('leaderSaveName'),
     leaderSaveBtn: document.getElementById('leaderSaveBtn'),
     leaderSaveStatus: document.getElementById('leaderSaveStatus'),
   };
@@ -113,26 +128,47 @@
     };
   }
 
+  function getRegisteredGuest() {
+    try {
+      var raw = window.localStorage.getItem(GUEST_STORAGE_KEY);
+      if (!raw) return '';
+      var data = JSON.parse(raw);
+      return data && typeof data.guest === 'string' ? data.guest : '';
+    } catch (error) {
+      return '';
+    }
+  }
+
   function loadLeaders() {
+    var savedMap = Object.create(null);
     try {
       var raw = window.localStorage.getItem(LEADERBOARD_KEY);
       var list = raw ? JSON.parse(raw) : [];
-      if (!Array.isArray(list)) return [];
-      return list
-        .filter(function (item) { return item && typeof item.name === 'string'; })
-        .map(function (item) {
-          return { name: String(item.name).slice(0, 24), score: Math.max(0, Number(item.score) || 0), date: item.date || '' };
-        })
-        .sort(function (a, b) { return b.score - a.score; })
-        .slice(0, 10);
+      if (Array.isArray(list)) {
+        list.forEach(function (item) {
+          if (!item || typeof item.name !== 'string') return;
+          var name = String(item.name).slice(0, 24);
+          var score = Math.max(0, Number(item.score) || 0);
+          if (!savedMap[name] || score > savedMap[name].score) {
+            savedMap[name] = { name: name, score: score, date: item.date || '' };
+          }
+        });
+      }
     } catch (error) {
-      return [];
+      /* ignore */
     }
+
+    return ALL_GUESTS.map(function (name) {
+      return savedMap[name] || { name: name, score: 0, date: '' };
+    }).sort(function (a, b) {
+      if (b.score !== a.score) return b.score - a.score;
+      return ALL_GUESTS.indexOf(a.name) - ALL_GUESTS.indexOf(b.name);
+    });
   }
 
   function saveLeaders(list) {
     try {
-      window.localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(list.slice(0, 10)));
+      window.localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(list));
     } catch (error) {
       /* ignore */
     }
@@ -142,9 +178,9 @@
     if (!els.leadersList) return;
     var leaders = loadLeaders();
     els.leadersList.innerHTML = '';
-    leaders.slice(0, 5).forEach(function (entry, index) {
+    leaders.forEach(function (entry, index) {
       var li = document.createElement('li');
-      li.className = 'leaders-item' + (index === 0 ? ' is-top' : '');
+      li.className = 'leaders-item' + (index === 0 && entry.score > 0 ? ' is-top' : '');
       li.innerHTML =
         '<span class="leaders-item__rank">' + (index + 1) + '</span>' +
         '<span class="leaders-item__name"></span>' +
@@ -158,10 +194,25 @@
 
   function addLeaderEntry(name, score) {
     var cleanName = String(name || '').trim().slice(0, 24);
-    if (!cleanName) cleanName = 'Гость';
+    if (!cleanName) cleanName = getRegisteredGuest() || 'Гость';
     var leaders = loadLeaders();
-    leaders.push({ name: cleanName, score: Math.max(0, Number(score) || 0), date: new Date().toISOString() });
-    leaders.sort(function (a, b) { return b.score - a.score; });
+    var found = false;
+    leaders.forEach(function (entry) {
+      if (entry.name === cleanName) {
+        found = true;
+        if (score > entry.score) {
+          entry.score = Math.max(0, Number(score) || 0);
+          entry.date = new Date().toISOString();
+        }
+      }
+    });
+    if (!found) {
+      leaders.push({ name: cleanName, score: Math.max(0, Number(score) || 0), date: new Date().toISOString() });
+    }
+    leaders.sort(function (a, b) {
+      if (b.score !== a.score) return b.score - a.score;
+      return ALL_GUESTS.indexOf(a.name) - ALL_GUESTS.indexOf(b.name);
+    });
     saveLeaders(leaders);
     renderLeaders();
   }
@@ -920,9 +971,10 @@
       els.resultEyebrow.textContent = 'Бесконечный режим';
       els.resultTitle.textContent = noMovesInf ? 'Комбинаций больше нет' : 'Игра окончена';
       els.resultScore.textContent = 'Очки: ' + session.score + ' · рекорд: ' + (Number(save.infiniteBest) || 0);
+      var guestName = getRegisteredGuest();
       els.resultHint.textContent = noMovesInf
-        ? 'Доступных ходов не осталось. Введите имя, чтобы сохранить результат в таблице лидеров.'
-        : 'Ходы закончились. Введите имя, чтобы сохранить результат в таблице лидеров.';
+        ? 'Доступных ходов не осталось. Вы можете опубликовать результат в таблице лидеров.'
+        : 'Ходы закончились. Вы можете опубликовать результат в таблице лидеров.';
       els.reward.hidden = true;
       els.retryAction.hidden = true;
       modalMode = 'infinite-retry';
@@ -931,10 +983,18 @@
       els.levelsAction.textContent = 'К списку уровней';
       if (els.leaderSave) {
         els.leaderSave.hidden = session.score <= 0;
-        if (els.leaderName && !els.leaderName.value) {
-          try { els.leaderName.value = window.localStorage.getItem('wedding-match3-leader-name') || ''; } catch (e) {}
+        if (els.leaderSaveName) {
+          els.leaderSaveName.textContent = guestName || 'Гость';
         }
-        if (els.leaderSaveStatus) els.leaderSaveStatus.textContent = session.score > 0 ? '1 место в таблице лидеров получает приз!' : '';
+        if (els.leaderSaveBtn) {
+          els.leaderSaveBtn.disabled = !guestName;
+          els.leaderSaveBtn.textContent = 'Опубликовать';
+        }
+        if (els.leaderSaveStatus) {
+          els.leaderSaveStatus.textContent = !guestName
+            ? 'Не удалось определить гостя. Вернитесь на сайт и войдите заново.'
+            : (session.score > 0 ? 'Рекорд будет сохранён под вашим именем.' : '');
+        }
       }
       els.modal.hidden = false;
       els.primaryAction.focus();
@@ -1199,21 +1259,17 @@
   if (els.leaderSaveBtn) {
     els.leaderSaveBtn.addEventListener('click', function () {
       if (!session || !session.isInfinite) return;
-      var name = els.leaderName ? els.leaderName.value : '';
+      var name = getRegisteredGuest();
+      if (!name) {
+        if (els.leaderSaveStatus) els.leaderSaveStatus.textContent = 'Не удалось определить гостя. Вернитесь на сайт и войдите заново.';
+        return;
+      }
       addLeaderEntry(name, session.score);
-      try { window.localStorage.setItem('wedding-match3-leader-name', String(name || '').trim().slice(0, 24)); } catch (e) {}
-      if (els.leaderSaveStatus) els.leaderSaveStatus.textContent = 'Результат сохранён в таблице лидеров!';
+      if (els.leaderSaveStatus) els.leaderSaveStatus.textContent = 'Результат опубликован в таблице лидеров.';
+      els.leaderSaveBtn.disabled = true;
+      els.leaderSaveBtn.textContent = 'Опубликовано';
       renderLeaders();
       reportHeight();
-    });
-  }
-
-  if (els.leaderName) {
-    els.leaderName.addEventListener('keydown', function (event) {
-      if (event.key === 'Enter') {
-        event.preventDefault();
-        if (els.leaderSaveBtn) els.leaderSaveBtn.click();
-      }
     });
   }
 

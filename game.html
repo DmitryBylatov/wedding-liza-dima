@@ -65,7 +65,7 @@
 
   <div class="page">
     <header class="masthead">
-      <a class="back-link" href="index.html">← Вернуться к приглашению</a>
+      <a class="back-link" href="site.html">← Вернуться к приглашению</a>
       <p class="masthead__eyebrow">Дмитрий &amp; Елизавета · 19 июля 2027</p>
       <h1 class="masthead__title">Игра для гостей</h1>
       <p class="masthead__lead">
@@ -131,10 +131,10 @@
               </div>
               <p class="modal__hint" id="resultHint"></p>
               <div class="leader-save" id="leaderSave" hidden>
-                <label class="leader-save__label" for="leaderName">Ваше имя для таблицы лидеров</label>
+                <p class="leader-save__label" id="leaderSaveLabel">Опубликовать результат от вашего имени?</p>
                 <div class="leader-save__row">
-                  <input class="leader-save__input" id="leaderName" type="text" maxlength="24" placeholder="Например: Анна" autocomplete="name">
-                  <button class="modal__button modal__button--primary leader-save__btn" type="button" id="leaderSaveBtn">Сохранить</button>
+                  <p class="leader-save__name" id="leaderSaveName"></p>
+                  <button class="modal__button modal__button--primary leader-save__btn" type="button" id="leaderSaveBtn">Опубликовать</button>
                 </div>
                 <p class="leader-save__status" id="leaderSaveStatus" aria-live="polite"></p>
               </div>

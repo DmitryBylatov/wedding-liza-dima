@@ -1500,16 +1500,19 @@ a:focus-visible {
   gap: 8px;
 }
 
-.leader-save__input {
+.leader-save__name {
+  margin: 0;
   min-width: 0;
   min-height: 42px;
   padding: 0 12px;
-  border: 1px solid rgba(51, 35, 42, 0.2);
+  display: flex;
+  align-items: center;
+  border: 1px solid rgba(51, 35, 42, 0.14);
   border-radius: 12px;
-  background: rgba(255,255,255,0.7);
+  background: rgba(255,255,255,0.55);
   color: var(--ink);
-  font: inherit;
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 500;
 }
 
 .leader-save__btn {
