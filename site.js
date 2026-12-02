@@ -239,6 +239,7 @@ const TELEGRAM_USERNAME = 'dmitru_fairy'; // без @ — получатель �
 const MAX_PHONE = '89966878304';
 const MAX_PROFILE_URL = '';
 const RSVP_STORAGE_KEY = 'wedding-v3-rsvp';
+const FIREBASE_DB = 'https://wedding-liza-dima-default-rtdb.firebaseio.com';
 const ALL_GUESTS = [
   'Дмитрий',
   'Алексей Смирнов',
@@ -313,31 +314,85 @@ function copyText(text) {
   return copied;
 }
 
-function loadRsvpResponses() {
+let rsvpCache = null;
+let rsvpFetchPromise = null;
+
+function normalizeRsvpResponses(data) {
+  const map = new Map();
+  const list = Array.isArray(data) ? data : (data && typeof data === 'object' ? Object.values(data) : []);
+  list.forEach((item) => {
+    if (!item || typeof item.name !== 'string') return;
+    map.set(item.name, item);
+  });
   try {
     const raw = window.localStorage.getItem(RSVP_STORAGE_KEY);
-    const list = raw ? JSON.parse(raw) : [];
-    return Array.isArray(list) ? list : [];
+    const localList = raw ? JSON.parse(raw) : [];
+    if (Array.isArray(localList)) {
+      localList.forEach((item) => {
+        if (!item || typeof item.name !== 'string') return;
+        if (!map.has(item.name)) map.set(item.name, item);
+      });
+    }
   } catch (error) {
-    return [];
+    /* ignore */
   }
+  return Array.from(map.values());
+}
+
+function loadRsvpResponses() {
+  return rsvpCache || normalizeRsvpResponses(null);
 }
 
 function saveRsvpResponses(list) {
+  rsvpCache = Array.isArray(list) ? list : [];
   try {
-    localStorage.setItem(RSVP_STORAGE_KEY, JSON.stringify(list));
+    localStorage.setItem(RSVP_STORAGE_KEY, JSON.stringify(rsvpCache));
   } catch (error) {
     /* ignore */
   }
 }
 
+function fetchRsvpResponses() {
+  if (rsvpFetchPromise) return rsvpFetchPromise;
+  rsvpFetchPromise = fetch(FIREBASE_DB + '/rsvp.json')
+    .then((res) => res.ok ? res.json() : null)
+    .then((data) => {
+      rsvpCache = normalizeRsvpResponses(data);
+      try { localStorage.setItem(RSVP_STORAGE_KEY, JSON.stringify(rsvpCache)); } catch (e) { /* ignore */ }
+      return rsvpCache;
+    })
+    .catch(() => {
+      rsvpCache = normalizeRsvpResponses(null);
+      return rsvpCache;
+    })
+    .then((result) => {
+      rsvpFetchPromise = null;
+      return result;
+    }, (err) => {
+      rsvpFetchPromise = null;
+      throw err;
+    });
+  return rsvpFetchPromise;
+}
+
 function saveRsvpResponse(response) {
-  const list = loadRsvpResponses();
+  const list = loadRsvpResponses().slice();
   const index = list.findIndex((item) => item && item.name === response.name);
   if (index >= 0) list[index] = response;
   else list.push(response);
   saveRsvpResponses(list);
-  return list;
+
+  const key = encodeURIComponent(response.name);
+  return fetch(FIREBASE_DB + '/rsvp/' + key + '.json', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(response)
+  }).then((res) => {
+    if (!res.ok) throw new Error('Firebase save failed');
+    return { ok: true, list };
+  }).catch(() => {
+    return { ok: false, list };
+  });
 }
 
 function renderRsvpReports() {
@@ -420,6 +475,23 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+function applyRsvpExisting(existing) {
+  if (!existing || !rsvpForm) return;
+  const siteBtn = document.getElementById('rsvpSubmitSite');
+  rsvpForm.querySelectorAll('input[name="attending"]').forEach((input) => {
+    input.checked = input.value === (existing.attending || '');
+  });
+  rsvpForm.querySelectorAll('input[name="companions"]').forEach((input) => {
+    input.checked = input.value === (existing.companions || '');
+  });
+  const allergensInput = rsvpForm.querySelector('input[name="allergens"]');
+  if (allergensInput) allergensInput.value = existing.allergens || '';
+  const preferencesInput = rsvpForm.querySelector('textarea[name="preferences"]');
+  if (preferencesInput) preferencesInput.value = existing.preferences || '';
+  if (siteBtn) siteBtn.textContent = 'Редактировать и отправить';
+  setRsvpStatus('Вы уже отправляли ответ. Можно изменить данные и отправить снова.', 'success');
+}
+
 function initRsvp() {
   const guestData = getRegisteredGuestData();
   const isOwner = guestData && (
@@ -453,31 +525,28 @@ function initRsvp() {
     const heroRsvpButton = document.getElementById('rsvpButton');
     if (heroRsvpButton) heroRsvpButton.textContent = 'Посмотреть ответы';
     renderRsvpReports();
+    fetchRsvpResponses().then(() => renderRsvpReports());
+    window.setInterval(() => {
+      fetchRsvpResponses().then(() => renderRsvpReports());
+    }, 30000);
     return;
   }
 
   if (rsvpReports) rsvpReports.hidden = true;
 
   const siteBtn = document.getElementById('rsvpSubmitSite');
-  const existing = guestData && guestData.guest
+  if (siteBtn) siteBtn.textContent = 'Отправить на сайт';
+
+  const existingLocal = guestData && guestData.guest
     ? loadRsvpResponses().find((item) => item && item.name === guestData.guest)
     : null;
+  if (existingLocal) applyRsvpExisting(existingLocal);
 
-  if (existing) {
-    rsvpForm.querySelectorAll('input[name="attending"]').forEach((input) => {
-      input.checked = input.value === (existing.attending || '');
+  if (guestData && guestData.guest) {
+    fetchRsvpResponses().then(() => {
+      const existing = loadRsvpResponses().find((item) => item && item.name === guestData.guest);
+      if (existing) applyRsvpExisting(existing);
     });
-    rsvpForm.querySelectorAll('input[name="companions"]').forEach((input) => {
-      input.checked = input.value === (existing.companions || '');
-    });
-    const allergensInput = rsvpForm.querySelector('input[name="allergens"]');
-    if (allergensInput) allergensInput.value = existing.allergens || '';
-    const preferencesInput = rsvpForm.querySelector('textarea[name="preferences"]');
-    if (preferencesInput) preferencesInput.value = existing.preferences || '';
-    if (siteBtn) siteBtn.textContent = 'Редактировать и отправить';
-    setRsvpStatus('Вы уже отправляли ответ. Можно изменить данные и отправить снова.', 'success');
-  } else {
-    if (siteBtn) siteBtn.textContent = 'Отправить на сайт';
   }
 }
 
@@ -514,6 +583,9 @@ if (rsvpForm) {
     const messenger = event.submitter?.value || 'telegram';
 
     if (messenger === 'site') {
+      const siteBtn = document.getElementById('rsvpSubmitSite');
+      if (siteBtn) { siteBtn.disabled = true; siteBtn.textContent = 'Сохраняем...'; }
+      setRsvpStatus('Сохраняем ответ...', '');
       saveRsvpResponse({
         name,
         attending,
@@ -521,10 +593,14 @@ if (rsvpForm) {
         allergens,
         preferences,
         submittedAt: new Date().toLocaleString('ru-RU'),
+      }).then((result) => {
+        if (siteBtn) { siteBtn.disabled = false; siteBtn.textContent = 'Редактировать и отправить'; }
+        if (result && result.ok) {
+          setRsvpStatus('Ответ сохранён на сайте. Жених и невеста смогут увидеть его в отчётах.', 'success');
+        } else {
+          setRsvpStatus('Ответ сохранён локально, но не удалось отправить на сервер. Проверьте интернет.', 'error');
+        }
       });
-      const siteBtn = document.getElementById('rsvpSubmitSite');
-      if (siteBtn) siteBtn.textContent = 'Редактировать и отправить';
-      setRsvpStatus('Ответ сохранён на сайте. Жених и невеста смогут увидеть его в отчётах.', 'success');
       return;
     }
 

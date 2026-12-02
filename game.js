@@ -10,6 +10,7 @@
   var SAVE_KEY = 'wedding-match3-v1';
   var LEADERBOARD_KEY = 'wedding-match3-leaderboard-v1';
   var GUEST_STORAGE_KEY = 'wedding-v3-guest';
+  var FIREBASE_DB = 'https://wedding-liza-dima-default-rtdb.firebaseio.com';
   var ALL_GUESTS = [
     'Дмитрий',
     'Алексей Смирнов',
@@ -139,13 +140,35 @@
     }
   }
 
-  function loadLeaders() {
+  var leadersCache = null;
+  var leadersFetchPromise = null;
+
+  function defaultLeaders() {
+    return ALL_GUESTS.map(function (name) {
+      return { name: name, score: 0, date: '' };
+    });
+  }
+
+  function normalizeLeaders(data) {
     var savedMap = Object.create(null);
+    var list = [];
+    if (Array.isArray(data)) list = data;
+    else if (data && typeof data === 'object') list = Object.keys(data).map(function (k) { return data[k]; });
+
+    list.forEach(function (item) {
+      if (!item || typeof item.name !== 'string') return;
+      var name = String(item.name).slice(0, 24);
+      var score = Math.max(0, Number(item.score) || 0);
+      if (!savedMap[name] || score > savedMap[name].score) {
+        savedMap[name] = { name: name, score: score, date: item.date || '' };
+      }
+    });
+
     try {
       var raw = window.localStorage.getItem(LEADERBOARD_KEY);
-      var list = raw ? JSON.parse(raw) : [];
-      if (Array.isArray(list)) {
-        list.forEach(function (item) {
+      var localList = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(localList)) {
+        localList.forEach(function (item) {
           if (!item || typeof item.name !== 'string') return;
           var name = String(item.name).slice(0, 24);
           var score = Math.max(0, Number(item.score) || 0);
@@ -166,12 +189,45 @@
     });
   }
 
-  function saveLeaders(list) {
-    try {
-      window.localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(list));
-    } catch (error) {
-      /* ignore */
-    }
+  function loadLeaders() {
+    return leadersCache || defaultLeaders();
+  }
+
+  function fetchLeaders() {
+    if (leadersFetchPromise) return leadersFetchPromise;
+    leadersFetchPromise = fetch(FIREBASE_DB + '/leaderboard.json')
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (data) {
+        leadersCache = normalizeLeaders(data);
+        try { window.localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(leadersCache)); } catch (e) { /* ignore */ }
+        renderLeaders();
+        return leadersCache;
+      })
+      .catch(function () {
+        leadersCache = normalizeLeaders(null);
+        renderLeaders();
+        return leadersCache;
+      })
+      .then(function (result) {
+        leadersFetchPromise = null;
+        return result;
+      }, function (err) {
+        leadersFetchPromise = null;
+        throw err;
+      });
+    return leadersFetchPromise;
+  }
+
+  function saveLeaderToFirebase(entry) {
+    var key = encodeURIComponent(entry.name);
+    return fetch(FIREBASE_DB + '/leaderboard/' + key + '.json', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(entry)
+    }).then(function (res) {
+      if (!res.ok) throw new Error('Firebase save failed');
+      return res.json();
+    });
   }
 
   function renderLeaders() {
@@ -195,26 +251,41 @@
   function addLeaderEntry(name, score) {
     var cleanName = String(name || '').trim().slice(0, 24);
     if (!cleanName) cleanName = getRegisteredGuest() || 'Гость';
-    var leaders = loadLeaders();
+    var leaders = loadLeaders().map(function (e) { return { name: e.name, score: e.score, date: e.date }; });
     var found = false;
+    var entryToSave = null;
     leaders.forEach(function (entry) {
       if (entry.name === cleanName) {
         found = true;
         if (score > entry.score) {
           entry.score = Math.max(0, Number(score) || 0);
           entry.date = new Date().toISOString();
+          entryToSave = entry;
+        } else {
+          entryToSave = entry;
         }
       }
     });
     if (!found) {
-      leaders.push({ name: cleanName, score: Math.max(0, Number(score) || 0), date: new Date().toISOString() });
+      entryToSave = { name: cleanName, score: Math.max(0, Number(score) || 0), date: new Date().toISOString() };
+      leaders.push(entryToSave);
     }
     leaders.sort(function (a, b) {
       if (b.score !== a.score) return b.score - a.score;
       return ALL_GUESTS.indexOf(a.name) - ALL_GUESTS.indexOf(b.name);
     });
-    saveLeaders(leaders);
+    leadersCache = leaders;
+    try { window.localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(leaders)); } catch (e) { /* ignore */ }
     renderLeaders();
+
+    if (entryToSave && score > 0) {
+      return saveLeaderToFirebase(entryToSave).then(function () {
+        return { ok: true };
+      }).catch(function () {
+        return { ok: false };
+      });
+    }
+    return Promise.resolve({ ok: true });
   }
 
   function notifyParent(type, payload) {
@@ -1264,12 +1335,20 @@
         if (els.leaderSaveStatus) els.leaderSaveStatus.textContent = 'Не удалось определить гостя. Вернитесь на сайт и войдите заново.';
         return;
       }
-      addLeaderEntry(name, session.score);
-      if (els.leaderSaveStatus) els.leaderSaveStatus.textContent = 'Результат опубликован в таблице лидеров.';
       els.leaderSaveBtn.disabled = true;
-      els.leaderSaveBtn.textContent = 'Опубликовано';
-      renderLeaders();
-      reportHeight();
+      els.leaderSaveBtn.textContent = 'Публикуем...';
+      addLeaderEntry(name, session.score).then(function (result) {
+        if (result && result.ok) {
+          if (els.leaderSaveStatus) els.leaderSaveStatus.textContent = 'Результат опубликован в таблице лидеров.';
+          els.leaderSaveBtn.textContent = 'Опубликовано';
+        } else {
+          if (els.leaderSaveStatus) els.leaderSaveStatus.textContent = 'Результат сохранён локально, но не удалось отправить на сервер. Проверьте интернет.';
+          els.leaderSaveBtn.disabled = false;
+          els.leaderSaveBtn.textContent = 'Опубликовать';
+        }
+        renderLeaders();
+        reportHeight();
+      });
     });
   }
 
@@ -1282,6 +1361,8 @@
   }
 
   renderLeaders();
+  fetchLeaders();
+  window.setInterval(fetchLeaders, 30000);
   initAmbient();
   startLevel(0);
 
